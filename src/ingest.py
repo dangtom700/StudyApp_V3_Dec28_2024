@@ -5,7 +5,7 @@ from pathlib import Path
 
 from config import ARTICLES_DIR, TOKEN_FREQ_DIR
 from db import get_connection
-from modules.extract_text import extract_article
+from modules.extract_text import extract_article, hash_bytes
 from modules.word_freq import tokenize
 
 
@@ -25,12 +25,28 @@ def ingest_pdf(
     return file_id
 
 
+def _known_hashes(conn: sqlite3.Connection) -> dict[str, str]:
+    """content_sha256 -> file_id for every ingested article."""
+    return dict(conn.execute("SELECT content_sha256, file_id FROM file_info"))
+
+
 def _ingest_pdf(
-    pdf_path: Path, conn: sqlite3.Connection, token_freq_dir: Path
+    pdf_path: Path,
+    conn: sqlite3.Connection,
+    token_freq_dir: Path,
+    known: dict[str, str] | None = None,
 ) -> tuple[str, str]:
     """Ingest one PDF; returns (file_id, status) where status is
     "new", "updated" or "unchanged"."""
-    article = extract_article(pdf_path)
+    pdf_bytes = Path(pdf_path).read_bytes()
+    if known is not None:
+        # file_id is derived purely from content, so an identical hash means
+        # an identical file_id: skip the expensive text extraction entirely.
+        sha = hash_bytes(pdf_bytes)
+        if sha in known:
+            return known[sha], "unchanged"
+
+    article = extract_article(pdf_path, pdf_bytes)
 
     existing = conn.execute(
         "SELECT content_sha256 FROM file_info WHERE file_id = ?", (article.file_id,)
@@ -84,12 +100,14 @@ def ingest_folder(
     total = len(pdf_paths)
     print(f"  Found {total} PDFs", flush=True)
 
+    known = _known_hashes(conn)
     file_ids = []
     counts = {"new": 0, "updated": 0, "unchanged": 0}
     for i, pdf_path in enumerate(pdf_paths, start=1):
-        print(f"  ({i}/{total}) {pdf_path.name} ... ", end="", flush=True)
-        file_id, status = _ingest_pdf(pdf_path, conn, token_freq_dir)
-        print(status, flush=True)
+        file_id, status = _ingest_pdf(pdf_path, conn, token_freq_dir, known)
+        if status != "unchanged":
+            print(f"  ({i}/{total}) {pdf_path.name} ... {status}", flush=True)
+            known = _known_hashes(conn)  # purges may have removed rows
         counts[status] += 1
         file_ids.append(file_id)
 

@@ -17,11 +17,16 @@ class ExtractedArticle:
     full_text: str
 
 
-def extract_article(pdf_path: Path) -> ExtractedArticle:
-    pdf_bytes = Path(pdf_path).read_bytes()
-    content_sha256 = hashlib.sha256(pdf_bytes).hexdigest()
+def hash_bytes(pdf_bytes: bytes) -> str:
+    return hashlib.sha256(pdf_bytes).hexdigest()
 
-    doc = fitz.open(pdf_path)
+
+def extract_article(pdf_path: Path, pdf_bytes: bytes | None = None) -> ExtractedArticle:
+    if pdf_bytes is None:
+        pdf_bytes = Path(pdf_path).read_bytes()
+    content_sha256 = hash_bytes(pdf_bytes)
+
+    doc = fitz.open(stream=pdf_bytes, filetype="pdf")
     try:
         page_count = len(doc)
         pages_text = [page.get_text() for page in doc]
