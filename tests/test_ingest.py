@@ -1,10 +1,11 @@
 import json
 
 from config import ARTICLES_DIR
+from hash_articles import article_path
 from db import get_connection
 from ingest import ingest_folder, ingest_pdf
 
-FIXTURE = ARTICLES_DIR / "Bifurcation-analysis-for-a-COVID-19-cell-model-with-pa_2026_Alexandria-Engin.pdf"
+FIXTURE = article_path("Bifurcation-analysis-for-a-COVID-19-cell-model-with-pa_2026_Alexandria-Engin.pdf")
 
 
 def test_ingest_pdf_writes_file_info_and_article_text(tmp_path):

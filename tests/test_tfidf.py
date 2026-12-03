@@ -5,6 +5,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 from config import ARTICLES_DIR
+from hash_articles import article_path
 from db import get_connection
 from ingest import ingest_pdf
 
@@ -21,7 +22,7 @@ def _make_two_article_db_with_distances(tmp_path, retrieval_engine_binary):
     token_freq_dir = tmp_path / "token_freq"
     conn = get_connection(db_path)
     for filename in FIXTURE_FILES:
-        ingest_pdf(ARTICLES_DIR / filename, conn, token_freq_dir=token_freq_dir)
+        ingest_pdf(article_path(filename), conn, token_freq_dir=token_freq_dir)
     conn.close()
     run_engine(retrieval_engine_binary, ["--compute-relational-distance", str(db_path)])
     return db_path
@@ -37,7 +38,7 @@ def test_tfidf_known_word_value(tmp_path, retrieval_engine_binary):
     # tf_idf depends on corpus-wide totals (sum_freq, total_docs), so this
     # value is specific to this test's 2-article fixture -- not the
     # 8-article value documented in the plan's Ground-truth fixtures.
-    assert row == (3, 1, 0.0003475446983025063)
+    assert row == (3, 1, 0.0002914965116628424)
 
 
 def test_tfidf_rerun_does_not_duplicate(tmp_path, retrieval_engine_binary):

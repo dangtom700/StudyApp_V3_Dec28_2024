@@ -17,7 +17,7 @@ def retrieval_engine_binary():
     Always reconfigures+rebuilds (cheap for a project this size, via
     incremental Make) so tests never run against a stale binary."""
     subprocess.run(
-        ["cmake", "-B", str(BUILD_DIR), "-DCMAKE_PREFIX_PATH=C:/msys64/ucrt64",
+        ["cmake", "-B", str(BUILD_DIR), "-DCMAKE_PREFIX_PATH=C:/msys64/ucrt64", "-DCMAKE_BUILD_TYPE=Release",
          "-G", "MinGW Makefiles", str(REPO_ROOT)],
         check=True, capture_output=True, text=True,
     )

@@ -17,8 +17,9 @@ import sys
 import tempfile
 from pathlib import Path
 
-from config import DB_PATH, REPO_ROOT
+from config import DB_PATH, REPO_ROOT, manifest_path_for
 from db import get_connection
+from hash_articles import load_manifest
 from modules.tokenize_prompt import tokenize_prompt
 
 ENGINE_BINARY = REPO_ROOT / "build" / "retrieval_engine.exe"
@@ -36,7 +37,7 @@ def read_prompt(prompt_path: Path) -> str:
 
 def rank_prompt(prompt_text: str, db_path: Path = DB_PATH, top: int | None = None):
     """Tokenize `prompt_text`, run the engine, and return a list of
-    (rank, file_id, score, file_name) tuples, best first."""
+    (rank, file_id, score, file_name, content_sha256) tuples, best first."""
     print("Tokenizing prompt...", flush=True)
     freq = tokenize_prompt(prompt_text)
     print(f"  {len(freq)} unique terms", flush=True)
@@ -70,9 +71,10 @@ def rank_prompt(prompt_text: str, db_path: Path = DB_PATH, top: int | None = Non
         results = []
         for i, (file_id, score) in enumerate(ranked, start=1):
             row = conn.execute(
-                "SELECT file_name FROM file_info WHERE file_id = ?", (file_id,)
+                "SELECT file_name, content_sha256 FROM file_info WHERE file_id = ?", (file_id,)
             ).fetchone()
-            results.append((i, file_id, score, row[0] if row else ""))
+            file_name, sha = row if row else ("", "")
+            results.append((i, file_id, score, file_name, sha))
         return results
     finally:
         conn.close()
@@ -133,11 +135,28 @@ def main() -> int:
 
     print(f"\nPrompt: {prompt_path.name}\n")
     print(f"{'Rank':>4}  {'Score':>7}  Article")
-    print(f"{'-' * 4}  {'-' * 7}  {'-' * 48}")
-    for rank, file_id, score, file_name in results:
-        label = file_name or file_id
+    print(f"{'-' * 4}  {'-' * 7}  {'-' * 68}")
+    for rank, file_id, score, _file_name, sha in results:
+        label = f"{sha}.pdf" if sha else file_id
         print(f"{rank:>4}  {score:>7.4f}  {label}")
+
+    print_decoded(results, load_manifest(manifest_path_for(db_path)))
     return 0
+
+
+def print_decoded(results, manifest: dict[str, str]) -> None:
+    """Map each ranked hash back to its article name via the hash manifest
+    (data/article_hashes.json). A hash the manifest lacks means the manifest
+    is stale -- a file changed after the last pipeline run -- so fall back to
+    the name the database recorded and say so."""
+    print("\nDecoded")
+    print("-" * 7)
+    for rank, file_id, _score, file_name, sha in results:
+        print(f"{rank}. {sha}.pdf" if sha else f"{rank}. {file_id}")
+        if sha in manifest:
+            print(f"   Name: {manifest[sha]}")
+        else:
+            print(f"   Name: {file_name or '(unknown)'}  [not in article_hashes.json -- rerun the pipeline]")
 
 
 if __name__ == "__main__":

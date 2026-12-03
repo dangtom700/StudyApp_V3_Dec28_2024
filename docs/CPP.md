@@ -35,7 +35,7 @@ Dispatch lives in [main.cpp](../src/cpp/main.cpp).
 |------------|---------|---------|
 | `--compute-relational-distance <db>` | Per-article token weighting written to `relation_distance_filtered` | `--max-token-length` (18), `--min-token-frequency` (1), `--persist-frequency-threshold` (3), `--incremental` |
 | `--compute-tfidf <db>` | Corpus-wide TF-IDF written to `tf_idf` | — |
-| `--compute-comparison <db>` | Pairwise article distances written to `comparison` | `--comparison-score-threshold` (0.15), `--incremental` |
+| `--compute-comparison <db>` | Pairwise article distances written to `comparison` | `--comparison-score-threshold` (0.15), `--incremental`, `--threads N` (default: hardware threads − 1). Scores are a sparse product over an inverted token index on worker threads; one thread writes rows in primary-key order. |
 | `--process-prompt <db> <query.json>` | Ranks articles against a token-frequency query; prints `file_id\tscore` (TSV, best first) to stdout | `--max-token-length` (18), `--min-token-frequency` (1) |
 
 Values in parentheses are defaults (see each module's `Config` struct). The first

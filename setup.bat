@@ -3,7 +3,7 @@ setlocal
 cd /d "%~dp0"
 
 echo Building C++ retrieval engine...
-cmake -B build -DCMAKE_PREFIX_PATH=C:/msys64/ucrt64 -G "MinGW Makefiles" . || exit /b 1
+cmake -B build -DCMAKE_PREFIX_PATH=C:/msys64/ucrt64 -DCMAKE_BUILD_TYPE=Release -G "MinGW Makefiles" . || exit /b 1
 cmake --build build || exit /b 1
 
 echo Setting up NLTK corpora...

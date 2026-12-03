@@ -70,6 +70,8 @@ int main(int argc, char **argv)
                     config.comparison_score_threshold = std::stod(require_arg(args, i, args[i]));
                 else if (args[i] == "--incremental")
                     config.incremental = true;
+                else if (args[i] == "--threads")
+                    config.threads = std::stoi(require_arg(args, i, args[i]));
                 else
                     throw std::runtime_error("unknown flag: " + args[i]);
             }

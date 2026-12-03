@@ -1,4 +1,5 @@
 from config import ARTICLES_DIR
+from hash_articles import article_path
 from db import get_connection
 from ingest import ingest_pdf
 from tag_topics import tag_all_articles
@@ -18,7 +19,7 @@ FIXTURE_FILES = [
 def test_full_topic_tagging_pipeline_on_real_corpus_with_real_datamuse(tmp_path):
     conn = get_connection(tmp_path / "studyapp.db")
     for filename in FIXTURE_FILES:
-        ingest_pdf(ARTICLES_DIR / filename, conn, token_freq_dir=tmp_path / "token_freq")
+        ingest_pdf(article_path(filename), conn, token_freq_dir=tmp_path / "token_freq")
 
     tagged_count = tag_all_articles(conn, cache_path=tmp_path / "cache.json")
     assert tagged_count == 8

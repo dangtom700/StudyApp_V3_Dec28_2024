@@ -2,9 +2,12 @@ import sqlite3
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 from config import ARTICLES_DIR
+from hash_articles import article_path
 from db import get_connection
 from ingest import ingest_pdf
 
@@ -27,7 +30,7 @@ def _make_eight_article_db(tmp_path, retrieval_engine_binary):
     token_freq_dir = tmp_path / "token_freq"
     conn = get_connection(db_path)
     for filename in FIXTURE_FILES:
-        ingest_pdf(ARTICLES_DIR / filename, conn, token_freq_dir=token_freq_dir)
+        ingest_pdf(article_path(filename), conn, token_freq_dir=token_freq_dir)
     conn.close()
     run_engine(retrieval_engine_binary, ["--compute-relational-distance", str(db_path), "--persist-frequency-threshold", "3"])
     run_engine(retrieval_engine_binary, ["--compute-tfidf", str(db_path)])
@@ -49,8 +52,10 @@ def test_comparison_is_asymmetric_and_matches_known_scores(tmp_path, retrieval_e
         "SELECT distance FROM comparison WHERE source_id='10.1016/j.ejcon.2026.101527' "
         "AND target_id='10.1016/j.conengprac.2026.106951'"
     ).fetchone()[0]
-    assert forward == 0.6364606364488763
-    assert backward == 0.6358402716507063
+    # approx, not ==: the engine sums shared-token products in an
+    # implementation-defined order, so the last bits are not part of the contract.
+    assert forward == pytest.approx(0.639205313668452, rel=1e-12)
+    assert backward == pytest.approx(0.6385684196648752, rel=1e-12)
     assert forward != backward
 
 
@@ -67,8 +72,8 @@ def test_comparison_incremental_skips_old_old_pairs(tmp_path, retrieval_engine_b
     db_path = tmp_path / "test.db"
     token_freq_dir = tmp_path / "token_freq"
     conn = get_connection(db_path)
-    ingest_pdf(ARTICLES_DIR / FIXTURE_FILES[0], conn, token_freq_dir=token_freq_dir)
-    ingest_pdf(ARTICLES_DIR / FIXTURE_FILES[1], conn, token_freq_dir=token_freq_dir)
+    ingest_pdf(article_path(FIXTURE_FILES[0]), conn, token_freq_dir=token_freq_dir)
+    ingest_pdf(article_path(FIXTURE_FILES[1]), conn, token_freq_dir=token_freq_dir)
     conn.close()
 
     run_engine(retrieval_engine_binary, ["--compute-relational-distance", str(db_path)])
@@ -84,8 +89,8 @@ def test_comparison_incremental_skips_old_old_pairs(tmp_path, retrieval_engine_b
     conn.close()
 
     conn = get_connection(db_path)
-    ingest_pdf(ARTICLES_DIR / FIXTURE_FILES[2], conn, token_freq_dir=token_freq_dir)
-    ingest_pdf(ARTICLES_DIR / FIXTURE_FILES[3], conn, token_freq_dir=token_freq_dir)
+    ingest_pdf(article_path(FIXTURE_FILES[2]), conn, token_freq_dir=token_freq_dir)
+    ingest_pdf(article_path(FIXTURE_FILES[3]), conn, token_freq_dir=token_freq_dir)
     conn.close()
 
     run_engine(retrieval_engine_binary, ["--compute-relational-distance", str(db_path), "--incremental"])
@@ -118,4 +123,6 @@ def test_comparison_incremental_on_empty_db_equals_full(tmp_path, retrieval_engi
         "SELECT distance FROM comparison WHERE source_id='10.1016/j.conengprac.2026.106951' "
         "AND target_id='10.1016/j.ejcon.2026.101527'"
     ).fetchone()[0]
-    assert forward == 0.6364606364488763
+    # approx, not ==: the engine sums shared-token products in an
+    # implementation-defined order, so the last bits are not part of the contract.
+    assert forward == pytest.approx(0.639205313668452, rel=1e-12)

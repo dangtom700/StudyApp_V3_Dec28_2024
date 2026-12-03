@@ -1,4 +1,5 @@
 from config import ARTICLES_DIR
+from hash_articles import article_path
 from modules.extract_text import extract_article
 from modules.topic_tags import (
     extract_abstract_text,
@@ -9,7 +10,7 @@ from modules.topic_tags import (
 
 def test_extract_intrinsic_keywords_six_keyword_fixture():
     article = extract_article(
-        ARTICLES_DIR / "A-closed-loop-control-strategy-for-automotive-EHB-base_2026_Control-Engineer.pdf"
+        article_path("A-closed-loop-control-strategy-for-automotive-EHB-base_2026_Control-Engineer.pdf")
     )
     assert extract_intrinsic_keywords(article.full_text) == [
         "EHB systems",
@@ -23,7 +24,7 @@ def test_extract_intrinsic_keywords_six_keyword_fixture():
 
 def test_extract_intrinsic_keywords_nine_keyword_fixture():
     article = extract_article(
-        ARTICLES_DIR / "A-data-driven-approach-for-tailored-fatigue-modeling-_2026_Computers---Indus.pdf"
+        article_path("A-data-driven-approach-for-tailored-fatigue-modeling-_2026_Computers---Indus.pdf")
     )
     assert extract_intrinsic_keywords(article.full_text) == [
         "Physical fatigue",
@@ -40,14 +41,14 @@ def test_extract_intrinsic_keywords_nine_keyword_fixture():
 
 def test_extract_intrinsic_keywords_returns_empty_when_no_keywords_field():
     article = extract_article(
-        ARTICLES_DIR / "Dynamic-modeling--linearization-and-characteristic-anal_2026_Chinese-Journal.pdf"
+        article_path("Dynamic-modeling--linearization-and-characteristic-anal_2026_Chinese-Journal.pdf")
     )
     assert extract_intrinsic_keywords(article.full_text) == []
 
 
 def test_extract_abstract_text_finds_plain_abstract_header():
     article = extract_article(
-        ARTICLES_DIR / "Dynamic-modeling--linearization-and-characteristic-anal_2026_Chinese-Journal.pdf"
+        article_path("Dynamic-modeling--linearization-and-characteristic-anal_2026_Chinese-Journal.pdf")
     )
     abstract = extract_abstract_text(article.full_text)
     assert abstract is not None
@@ -62,7 +63,7 @@ def test_extract_abstract_text_returns_none_when_absent():
 
 def test_fallback_keywords_from_abstract_ranks_by_frequency():
     article = extract_article(
-        ARTICLES_DIR / "Dynamic-modeling--linearization-and-characteristic-anal_2026_Chinese-Journal.pdf"
+        article_path("Dynamic-modeling--linearization-and-characteristic-anal_2026_Chinese-Journal.pdf")
     )
     abstract = extract_abstract_text(article.full_text)
     assert fallback_keywords_from_abstract(abstract, top_n=5) == [

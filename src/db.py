@@ -51,6 +51,19 @@ CREATE TABLE IF NOT EXISTS comparison (
 CREATE TABLE IF NOT EXISTS comparison_seen (
     file_id TEXT PRIMARY KEY REFERENCES file_info(file_id)
 );
+
+-- Articles tagging has run on, including those it found no tags for, so an
+-- article whose text yields no keywords is not re-tried on every build.
+CREATE TABLE IF NOT EXISTS tagging_seen (
+    file_id TEXT PRIMARY KEY REFERENCES file_info(file_id)
+);
+
+-- Fingerprint of the inputs each whole-corpus engine stage last completed on
+-- (src/pipeline.py), so a build with nothing new skips TF-IDF and comparison.
+CREATE TABLE IF NOT EXISTS build_state (
+    stage       TEXT PRIMARY KEY,
+    fingerprint TEXT NOT NULL
+);
 """
 
 

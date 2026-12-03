@@ -39,6 +39,8 @@ def tag_article(
             (file_id, tag),
         )
 
+    # Committed with the tags: an article is never marked done without them.
+    conn.execute("INSERT OR IGNORE INTO tagging_seen (file_id) VALUES (?)", (file_id,))
     conn.commit()
     return len(intrinsic_tags), len(expanded_tags)
 
@@ -52,6 +54,7 @@ def tag_all_articles(conn: sqlite3.Connection, cache_path: Path = DATAMUSE_CACHE
         FROM file_info
         JOIN article_text ON article_text.file_id = file_info.file_id
         WHERE file_info.file_id NOT IN (SELECT DISTINCT file_id FROM article_tags)
+          AND file_info.file_id NOT IN (SELECT file_id FROM tagging_seen)
         """
     ).fetchall()
 

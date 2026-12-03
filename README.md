@@ -12,19 +12,19 @@ line with a free-text prompt.
 ../articles/*.pdf
       │
       ▼  (Python: src/pipeline.py)
-  ingest ──► tag topics ──► data/studyapp.db  ─┐
-                                               │  (C++: build/retrieval_engine.exe)
-                                               ├─► relational distance
-                                               ├─► TF-IDF
-                                               └─► pairwise comparison
+  hash ──► ingest ──► tag topics ──► data/studyapp.db  ─┐
+    │                                                   │  (C++: build/retrieval_engine.exe)
+    └─► data/article_hashes.json {sha256: name}         ├─► relational distance
+                                                        ├─► TF-IDF
+                                                        └─► pairwise comparison
       │
       ▼  query time
-  prompt ──► retrieval_engine --process-prompt ──► ranked article list
+  prompt ──► retrieval_engine --process-prompt ──► ranked {sha256}.pdf list + decoded names
 ```
 
 - The Python side lives in [src/](src/); the C++ engine sources are in [src/cpp/](src/cpp/).
 - All state is a single SQLite file, `data/studyapp.db` (schema in [src/db.py](src/db.py)).
-- Builds are **incremental** by default — re-running only processes new/changed PDFs.
+- Builds are **incremental** by default — re-running only processes new/changed PDFs, extracting them in parallel (`python src/pipeline.py --jobs N`).
 
 ## Prerequisites
 
@@ -107,7 +107,8 @@ $env:PATH = 'C:\msys64\ucrt64\bin;' + $env:PATH
 ```
 
 Raw engine output is TSV, `<file_id>\t<score>`, best first. `file_id` is the
-article's DOI when one is found on page 1, otherwise `sha256:<hash>`.
+article's DOI when one is found on page 1 (funder and dataset DOIs are skipped),
+otherwise `sha256:<hash>` — also used when two PDFs carry the same DOI.
 </details>
 
 ## Running the tests
@@ -130,9 +131,10 @@ CMakeLists.txt          Build definition for the C++ retrieval_engine
 src/
   config.py             Central paths (corpus, DB, data dir)
   db.py                 SQLite schema + connection
+  hash_articles.py      SHA-256 every PDF, rename it {sha256}.pdf → data/article_hashes.json {sha256: name}
   ingest.py             PDF → text/token-freq → DB
   tag_topics.py         Keyword extraction + Datamuse expansion → article_tags
-  pipeline.py           Orchestrates ingest + tag + C++ stages (setup.bat runs this)
+  pipeline.py           Orchestrates hash + ingest + tag + C++ stages (setup.bat runs this)
   query.py              Tokenize PROMPT.txt → engine --process-prompt → ranked list
   setup_nltk.py         Downloads NLTK corpora (punkt, punkt_tab, stopwords)
   modules/              extract_text, word_freq, tokenize_prompt, topic_tags, datamuse

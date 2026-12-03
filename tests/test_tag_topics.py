@@ -1,13 +1,14 @@
 from config import ARTICLES_DIR
+from hash_articles import article_path
 from db import get_connection
 from ingest import ingest_pdf
 from tag_topics import tag_all_articles, tag_article
 
 FIXTURE_WITH_KEYWORDS = (
-    ARTICLES_DIR / "A-closed-loop-control-strategy-for-automotive-EHB-base_2026_Control-Engineer.pdf"
+    article_path("A-closed-loop-control-strategy-for-automotive-EHB-base_2026_Control-Engineer.pdf")
 )
 FIXTURE_NO_KEYWORDS = (
-    ARTICLES_DIR / "Dynamic-modeling--linearization-and-characteristic-anal_2026_Chinese-Journal.pdf"
+    article_path("Dynamic-modeling--linearization-and-characteristic-anal_2026_Chinese-Journal.pdf")
 )
 
 
@@ -85,3 +86,22 @@ def test_tag_all_articles_skips_already_tagged_files(tmp_path, monkeypatch):
 
     assert first_count == 1
     assert second_count == 0
+
+
+def test_zero_tag_article_is_not_retried_until_its_content_changes(tmp_path, monkeypatch):
+    monkeypatch.setattr("tag_topics.expand_keyword", _fake_expand_keyword)
+    monkeypatch.setattr("tag_topics.extract_intrinsic_keywords", lambda text: [])
+    monkeypatch.setattr("tag_topics.extract_abstract_text", lambda text: None)
+
+    conn = get_connection(tmp_path / "test.db")
+    file_id = ingest_pdf(FIXTURE_WITH_KEYWORDS, conn, token_freq_dir=tmp_path / "token_freq")
+
+    assert tag_all_articles(conn, cache_path=tmp_path / "cache.json") == 1
+    assert conn.execute("SELECT COUNT(*) FROM article_tags").fetchone()[0] == 0
+    assert tag_all_articles(conn, cache_path=tmp_path / "cache.json") == 0  # was retried every run
+
+    # New content (e.g. re-compressed): ingest purges the row, marker included.
+    conn.execute("UPDATE file_info SET content_sha256 = 'stale' WHERE file_id = ?", (file_id,))
+    conn.commit()
+    ingest_pdf(FIXTURE_WITH_KEYWORDS, conn, token_freq_dir=tmp_path / "token_freq")
+    assert tag_all_articles(conn, cache_path=tmp_path / "cache.json") == 1

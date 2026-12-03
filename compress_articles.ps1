@@ -19,8 +19,11 @@
 
         .\compress_articles.ps1  ->  python src/pipeline.py
 
-    Files keep their names; nothing in the pipeline depends on them beyond
-    source_path, which an in-place replace does not change.
+    This script keeps each file's name, but the next pipeline run renames every
+    file it compressed to its new {sha256}.pdf (src/hash_articles.py), logging
+    each rename in data/article_renames.csv. The ledger below is keyed by file
+    name, so re-key it from that log after a pipeline run, or a later run here
+    will see those files as new and compress them again.
 
     Files are processed largest first. The parallel loop pulls from the queue in
     order, so that ordering is the schedule: it keeps every worker busy to the end

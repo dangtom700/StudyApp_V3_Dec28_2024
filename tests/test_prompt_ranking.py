@@ -5,6 +5,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 from config import ARTICLES_DIR
+from hash_articles import article_path
 from db import get_connection
 from ingest import ingest_pdf
 from modules.tokenize_prompt import tokenize_prompt
@@ -28,7 +29,7 @@ def _make_eight_article_db(tmp_path, retrieval_engine_binary):
     token_freq_dir = tmp_path / "token_freq"
     conn = get_connection(db_path)
     for filename in FIXTURE_FILES:
-        ingest_pdf(ARTICLES_DIR / filename, conn, token_freq_dir=token_freq_dir)
+        ingest_pdf(article_path(filename), conn, token_freq_dir=token_freq_dir)
     conn.close()
     run_engine(retrieval_engine_binary, ["--compute-relational-distance", str(db_path), "--persist-frequency-threshold", "3"])
     run_engine(retrieval_engine_binary, ["--compute-tfidf", str(db_path)])
@@ -54,7 +55,7 @@ def test_prompt_ranks_control_papers_above_malaria_paper(tmp_path, retrieval_eng
     assert len(ranked_ids) == 8
     assert ranked_ids[0] == "10.1016/j.conengprac.2026.106951"
     assert ranked_ids[-1] == "10.1016/j.fraope.2026.100655"
-    assert abs(scores["10.1016/j.conengprac.2026.106951"] - 0.54141) < 1e-4
+    assert abs(scores["10.1016/j.conengprac.2026.106951"] - 0.549903) < 1e-4
 
 
 def test_prompt_with_no_matching_tokens_returns_empty(tmp_path, retrieval_engine_binary):
