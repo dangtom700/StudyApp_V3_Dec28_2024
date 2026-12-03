@@ -154,3 +154,20 @@ def test_rows_for_files_gone_from_folder_are_removed(tmp_path):
         assert conn.execute("SELECT COUNT(*) FROM article_tags").fetchone()[0] == 0
     finally:
         conn.close()
+
+
+def test_purged_article_takes_its_token_freq_file_with_it(tmp_path):
+    folder = _corpus(tmp_path, FIXTURE_FILES[:2])
+    tf = tmp_path / "tf"
+    conn = get_connection(tmp_path / "test.db")
+    try:
+        ingest_module.ingest_folder(folder, conn, token_freq_dir=tf, jobs=1)
+        assert len(list(tf.glob("*.json"))) == 2
+        (folder / FIXTURE_FILES[1]).unlink()
+
+        ingest_module.ingest_folder(folder, conn, token_freq_dir=tf, jobs=1)
+
+        (kept,) = conn.execute("SELECT token_freq_path FROM file_info").fetchone()
+        assert [p.name for p in tf.glob("*.json")] == [Path(kept).name]
+    finally:
+        conn.close()

@@ -37,7 +37,14 @@ def _purge_file(conn: sqlite3.Connection, file_id: str) -> None:
     conn.execute("DELETE FROM comparison_seen WHERE file_id = ?", (file_id,))
     conn.execute("DELETE FROM tagging_seen WHERE file_id = ?", (file_id,))
     conn.execute("DELETE FROM article_text WHERE file_id = ?", (file_id,))
+    row = conn.execute("SELECT token_freq_path FROM file_info WHERE file_id = ?", (file_id,)).fetchone()
     conn.execute("DELETE FROM file_info WHERE file_id = ?", (file_id,))
+    # The token-freq JSON goes with the row, or every re-key and prune leaves an
+    # orphan in data/token_freq. Kept if another row still points at the file.
+    if row and row[0] and conn.execute(
+        "SELECT 1 FROM file_info WHERE token_freq_path = ?", (row[0],)
+    ).fetchone() is None:
+        Path(row[0]).unlink(missing_ok=True)
 
 
 def ingest_pdf(
