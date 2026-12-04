@@ -134,29 +134,36 @@ def main() -> int:
         return 0
 
     print(f"\nPrompt: {prompt_path.name}\n")
-    print(f"{'Rank':>4}  {'Score':>7}  Article")
-    print(f"{'-' * 4}  {'-' * 7}  {'-' * 68}")
-    for rank, file_id, score, _file_name, sha in results:
-        label = f"{sha}.pdf" if sha else file_id
-        print(f"{rank:>4}  {score:>7.4f}  {label}")
-
-    print_decoded(results, load_manifest(manifest_path_for(db_path)))
+    print_results(results, load_manifest(manifest_path_for(db_path)))
     return 0
 
 
-def print_decoded(results, manifest: dict[str, str]) -> None:
-    """Map each ranked hash back to its article name via the hash manifest
-    (data/article_hashes.json). A hash the manifest lacks means the manifest
-    is stale -- a file changed after the last pipeline run -- so fall back to
-    the name the database recorded and say so."""
-    print("\nDecoded")
-    print("-" * 7)
-    for rank, file_id, _score, file_name, sha in results:
-        print(f"{rank}. {sha}.pdf" if sha else f"{rank}. {file_id}")
+STALE_MARK = " *"
+
+
+INDENT = " " * len(f"{'Rank':>4}  {'Score':>7}  ")
+
+
+def print_results(results, manifest: dict[str, str]) -> None:
+    """Two lines per result, about half as wide as one combined row: rank,
+    score and the article's file ({sha256}.pdf, an 83-column line), then its
+    original name -- decoded through the hash manifest
+    (data/article_hashes.json) -- indented under the file. A hash the manifest
+    lacks means the manifest is stale -- a file changed after the last pipeline
+    run -- so the name the database recorded is shown instead, marked and
+    footnoted."""
+    print(f"{'Rank':>4}  {'Score':>7}  Article / Name")
+    print(f"{'-' * 4}  {'-' * 7}  {'-' * 68}")
+    stale = False
+    for rank, file_id, score, file_name, sha in results:
         if sha in manifest:
-            print(f"   Name: {manifest[sha]}")
+            name = manifest[sha]
         else:
-            print(f"   Name: {file_name or '(unknown)'}  [not in article_hashes.json -- rerun the pipeline]")
+            name, stale = (file_name or "(unknown)") + STALE_MARK, True
+        print(f"{rank:>4}  {score:>7.4f}  {f'{sha}.pdf' if sha else file_id}")
+        print(f"{INDENT}{name}")
+    if stale:
+        print(f"\n{STALE_MARK.strip()} not in article_hashes.json (name from the database) -- rerun the pipeline")
 
 
 if __name__ == "__main__":

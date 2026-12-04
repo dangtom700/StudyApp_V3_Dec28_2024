@@ -17,7 +17,7 @@ from hash_articles import (
     rename_log_path_for,
 )
 from modules.extract_text import hash_bytes
-from query import print_decoded
+from query import print_results
 
 
 def sha(data: bytes) -> str:
@@ -185,16 +185,29 @@ def test_manifest_lives_beside_its_database(tmp_path):
     assert manifest_path_for(tmp_path / "studyapp.db") == tmp_path / "article_hashes.json"
 
 
-def test_print_decoded_format(capsys):
-    h = "a" * 64
+def test_print_results_alternates_article_and_name_lines(capsys):
+    h, stale = "a" * 64, "b" * 64
     results = [
         (1, "10.1/x", 0.9, "db-name.pdf", h),
-        (2, "10.1/y", 0.5, "stale.pdf", "b" * 64),
+        (2, "10.1/y", 0.5, "stale.pdf", stale),
     ]
-    print_decoded(results, {h: "A-Comprehensive-Study-of-Things.pdf"})
-    out = capsys.readouterr().out
-    assert f"1. {h}.pdf\n   Name: A-Comprehensive-Study-of-Things.pdf\n" in out
-    assert f"2. {'b' * 64}.pdf\n   Name: stale.pdf  [not in article_hashes.json" in out
+    print_results(results, {h: "A-Comprehensive-Study-of-Things.pdf"})
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[0] == "Rank    Score  Article / Name"
+    assert lines[2:6] == [
+        f"   1   0.9000  {h}.pdf",
+        "               A-Comprehensive-Study-of-Things.pdf",  # aligned under the file
+        f"   2   0.5000  {stale}.pdf",
+        "               stale.pdf *",
+    ]
+    assert lines[-1].startswith("* not in article_hashes.json")
+    assert len(lines[2]) == len(lines[4]) == 83  # 15-char gutter + 68-char "{sha256}.pdf"
+
+
+def test_print_results_has_no_footnote_when_all_names_decode(capsys):
+    h = "a" * 64
+    print_results([(1, "10.1/x", 0.9, "x.pdf", h)], {h: "Name.pdf"})
+    assert "not in article_hashes.json" not in capsys.readouterr().out
 
 
 LEDGER_HEADER = "timestamp,file,status,in_bytes,out_bytes,pct_saved,preset,pages\r\n"
